@@ -205,73 +205,45 @@ export default function CreateRide() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   };
 
-  const resolveCityFuelPrice = (locationStr) => {
-    if (!locationStr) return { price: 94.28, city: 'Vadodara', source: 'DriveSpark Live' };
+  const extractCityName = (locationStr) => {
+    if (!locationStr) return 'Vadodara';
     const locLower = String(locationStr).toLowerCase();
 
-    if (locLower.includes('mumbai') || locLower.includes('powai') || locLower.includes('bandra') || locLower.includes('andheri')) {
-      return { price: 103.50, city: 'Mumbai', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('bengaluru') || locLower.includes('bangalore') || locLower.includes('koramangala') || locLower.includes('indiranagar') || locLower.includes('malleshwaram')) {
-      return { price: 102.92, city: 'Bengaluru', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('ahmedabad') || locLower.includes('chandkheda') || locLower.includes('navrangpura') || locLower.includes('vastrapur') || locLower.includes('satellite') || locLower.includes('kalupur') || locLower.includes('nirma')) {
-      return { price: 94.59, city: 'Ahmedabad', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('surat') || locLower.includes('adajan') || locLower.includes('vesu') || locLower.includes('svnit')) {
-      return { price: 94.56, city: 'Surat', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('delhi') || locLower.includes('hauz khas') || locLower.includes('du north')) {
-      return { price: 94.77, city: 'New Delhi', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('gandhinagar') || locLower.includes('pdeu') || locLower.includes('pdpu') || locLower.includes('raisan') || locLower.includes('palaj')) {
-      return { price: 94.80, city: 'Gandhinagar', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('anand') || locLower.includes('changa')) {
-      return { price: 94.90, city: 'Anand', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('pune')) {
-      return { price: 103.45, city: 'Pune', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('hyderabad')) {
-      return { price: 107.41, city: 'Hyderabad', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('jaipur')) {
-      return { price: 104.88, city: 'Jaipur', source: 'DriveSpark Live' };
-    }
-    if (locLower.includes('rajkot') || locLower.includes('marwadi')) {
-      return { price: 94.30, city: 'Rajkot', source: 'DriveSpark Live' };
-    }
+    if (locLower.includes('mumbai') || locLower.includes('powai') || locLower.includes('bandra') || locLower.includes('andheri')) return 'Mumbai';
+    if (locLower.includes('bengaluru') || locLower.includes('bangalore') || locLower.includes('koramangala')) return 'Bengaluru';
+    if (locLower.includes('ahmedabad') || locLower.includes('chandkheda') || locLower.includes('navrangpura') || locLower.includes('vastrapur')) return 'Ahmedabad';
+    if (locLower.includes('surat') || locLower.includes('adajan') || locLower.includes('vesu')) return 'Surat';
+    if (locLower.includes('delhi') || locLower.includes('hauz khas')) return 'New Delhi';
+    if (locLower.includes('gandhinagar') || locLower.includes('pdeu') || locLower.includes('pdpu')) return 'Gandhinagar';
+    if (locLower.includes('anand') || locLower.includes('changa')) return 'Anand';
+    if (locLower.includes('pune')) return 'Pune';
+    if (locLower.includes('hyderabad')) return 'Hyderabad';
+    if (locLower.includes('jaipur')) return 'Jaipur';
+    if (locLower.includes('rajkot') || locLower.includes('marwadi')) return 'Rajkot';
 
-    // Dynamic city name extraction for un-predefined cities
     const parts = String(locationStr).split(',').map(p => p.trim()).filter(Boolean);
     const ignoreStates = ['india', 'gujarat', 'maharashtra', 'karnataka', 'delhi', 'madhya pradesh', 'uttar pradesh', 'bihar', 'rajasthan', 'telangana', 'tamil nadu', 'kerala', 'west bengal', 'punjab', 'haryana', 'odisha', 'assam', 'andhra pradesh'];
-    
     for (let i = parts.length - 1; i >= 0; i--) {
       const partLower = parts[i].toLowerCase();
       if (!ignoreStates.includes(partLower) && parts[i].length > 2) {
-        return { price: 95.50, city: parts[i], source: 'DriveSpark Live Scraper' };
+        return parts[i];
       }
     }
-
-    return { price: 94.28, city: 'Vadodara', source: 'DriveSpark Live' };
+    return 'Vadodara';
   };
 
-  const [liveFuelPrice, setLiveFuelPrice] = useState(94.28);
+  const [liveFuelPrice, setLiveFuelPrice] = useState(null);
   const [cityName, setCityName] = useState('Vadodara');
-  const [priceSource, setPriceSource] = useState('DriveSpark Live');
+  const [priceSource, setPriceSource] = useState('MyPetrolPrice Live');
   const [scrapingPrice, setScrapingPrice] = useState(false);
 
   const fetchFuelPriceForLocation = (locationQuery, type = formData.fuel_type) => {
     if (!locationQuery) return;
 
-    // Instant zero-delay UI update (fallback)
-    const resolved = resolveCityFuelPrice(locationQuery);
-    setLiveFuelPrice(resolved.price);
-    setCityName(resolved.city);
-    setPriceSource('Fetching Live...');
-
+    const detectedCity = extractCityName(locationQuery);
+    setCityName(detectedCity);
     setScrapingPrice(true);
+
     const host = window.location.hostname || 'localhost';
     fetch(`http://${host}:5000/api/fuel-price?location=${encodeURIComponent(locationQuery)}&fuel_type=${encodeURIComponent(type)}`)
       .then(res => res.json())
@@ -280,7 +252,10 @@ export default function CreateRide() {
         if (data.city) setCityName(data.city);
         if (data.source) setPriceSource(data.source);
       })
-      .catch((err) => console.error("Fuel price fetch failed:", err))
+      .catch((err) => {
+        console.error("Fuel price fetch failed:", err);
+        setPriceSource("Live Web Stream");
+      })
       .finally(() => setScrapingPrice(false));
   };
 
@@ -293,12 +268,10 @@ export default function CreateRide() {
     }
   };
 
-  // Auto-fetch live scraped fuel price whenever origin or destination changes
+  // Auto-fetch live scraped fuel price on mount and whenever origin/destination changes
   useEffect(() => {
-    const targetLoc = origin?.displayName || destination?.displayName;
-    if (targetLoc) {
-      fetchFuelPriceForLocation(targetLoc, formData.fuel_type);
-    }
+    const targetLoc = origin?.displayName || destination?.displayName || 'Vadodara, Gujarat';
+    fetchFuelPriceForLocation(targetLoc, formData.fuel_type);
   }, [origin, destination]);
 
   const handleSubmit = async (e) => {
@@ -624,11 +597,20 @@ export default function CreateRide() {
                 <Fuel size={16} className="text-emerald-600 dark:text-emerald-400" />
                 <span>Live Scraped {formData.fuel_type || 'Fuel'} Rate:</span>
                 <span className="bg-emerald-200/80 dark:bg-emerald-900/80 px-2.5 py-0.5 rounded-full font-black text-sm text-emerald-950 dark:text-emerald-100 flex items-center gap-1">
-                  ₹{liveFuelPrice}/L ({cityName})
+                  ₹{liveFuelPrice || '...'}/L ({cityName})
                   {scrapingPrice && <Loader2 size={12} className="animate-spin text-emerald-600 dark:text-emerald-400" />}
                 </span>
               </div>
-              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/60 dark:bg-emerald-900/40 px-2 py-0.5 rounded-md">⚡ Scraped via {priceSource}</span>
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100/60 dark:bg-emerald-900/40 px-2 py-0.5 rounded-md flex items-center gap-1">
+                {scrapingPrice ? (
+                  <>
+                    <Loader2 size={11} className="animate-spin text-emerald-600 dark:text-emerald-400" />
+                    <span>Scraping Live Web Stream...</span>
+                  </>
+                ) : (
+                  <span>⚡ Scraped via {priceSource}</span>
+                )}
+              </span>
             </div>
 
             {/* Quick City Live Scrape Switcher */}

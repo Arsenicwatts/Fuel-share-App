@@ -305,11 +305,13 @@ if ($method === 'POST' && $action === 'create_ride') {
         exit();
     }
 
+    $base_fuel_price = floatval($data->base_fuel_price ?? $data->live_fuel_price ?? 95.00);
+
     if ($mileage <= 0) $mileage = 15.0;
     if ($capacity <= 0) $capacity = 4;
     if ($cost_per_seat <= 0) {
         $totalFuel = $distance / $mileage;
-        $cost_per_seat = round(($totalFuel * 96.72) / $capacity);
+        $cost_per_seat = round(($totalFuel * $base_fuel_price) / $capacity);
     }
 
     $stmt = $conn->prepare("SELECT vehicle_id FROM vehicles WHERE owner_id = ? AND model = ? AND fuel_type = ?");
@@ -338,7 +340,7 @@ if ($method === 'POST' && $action === 'create_ride') {
         $data->end_lng ?? null,
         $distance,
         $start_time,
-        96.72,
+        $base_fuel_price,
         $cost_per_seat
     ]);
 

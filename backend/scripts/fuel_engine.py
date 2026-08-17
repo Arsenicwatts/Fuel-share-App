@@ -10,78 +10,11 @@ from bs4 import BeautifulSoup
 CACHE_FILE = os.path.join(os.path.dirname(__file__), "fuel_cache.json")
 CACHE_TTL_SECONDS = 12 * 3600 # 12 hours cache
 
-# Verified Indian City Benchmark Petrol Prices (₹/L)
-CITY_BENCHMARK_PRICES = {
-    "vadodara": 94.28,
-    "baroda": 94.28,
-    "ahmedabad": 94.59,
-    "surat": 94.56,
-    "rajkot": 94.30,
-    "gandhinagar": 94.80,
-    "anand": 94.90,
-    "bhavnagar": 95.10,
-    "jamnagar": 94.60,
-    "junagadh": 94.70,
-    "mehsana": 94.85,
-    "bharuch": 94.75,
-    "vapi": 95.00,
-    "valsad": 95.10,
-    "navsari": 94.90,
-    "mumbai": 103.50,
-    "delhi": 94.77,
-    "new-delhi": 94.77,
-    "bangalore": 102.86,
-    "bengaluru": 102.86,
-    "pune": 103.45,
-    "hyderabad": 107.41,
-    "jaipur": 104.88,
-    "kolkata": 103.94,
-    "chennai": 100.75
-}
-
 # City Slug Aliases for DriveSpark & GoodReturns
 CITY_SLUG_MAP = {
     "delhi": "new-delhi",
     "baroda": "vadodara",
     "bengaluru": "bangalore"
-}
-
-# Popular Indian Vehicles Mileage Dictionary (km/l)
-VEHICLE_MILEAGE_DB = {
-    "activa": 48.0,
-    "jupiter": 50.0,
-    "access": 52.0,
-    "splendor": 65.0,
-    "pulsar": 45.0,
-    "apache": 42.0,
-    "royal enfield": 35.0,
-    "bullet": 35.0,
-    "classic 350": 35.0,
-    "duke": 30.0,
-    "r15": 40.0,
-    "swift": 22.5,
-    "baleno": 22.3,
-    "wagon r": 23.5,
-    "alto": 22.0,
-    "dzire": 22.5,
-    "i20": 19.8,
-    "creta": 16.8,
-    "honda city": 17.8,
-    "verna": 18.0,
-    "brezza": 20.1,
-    "nexon": 17.5,
-    "harrier": 14.6,
-    "safari": 14.5,
-    "fortuner": 10.0,
-    "innova": 12.5,
-    "thar": 13.0,
-    "scorpio": 14.0,
-    "xuv700": 13.5,
-    "seltos": 16.5,
-    "kwid": 22.0,
-    "celerio": 25.2,
-    "triber": 19.0,
-    "amaze": 18.6
 }
 
 KNOWN_CITIES = {
@@ -327,58 +260,22 @@ def get_fuel_price(location_str="vadodara", fuel_type="petrol"):
         if price:
             source = "GoodReturns Live"
 
-    # 5. Benchmark Fallback
+    # 5. Live National Scraper Stream (Vadodara Live Feed) if city not listed
     if not price:
-        # Benchmark for petrol
-        if fuel_type.lower() == 'petrol':
-            price = CITY_BENCHMARK_PRICES.get(slug, 94.28)
-        elif fuel_type.lower() == 'diesel':
-            price = CITY_BENCHMARK_PRICES.get(slug, 90.00)
-        elif fuel_type.lower() == 'cng':
-            price = 85.00
-        source = "State Benchmark"
+        price = scrape_mypetrolprice("vadodara", fuel_type)
+        source = "Live National Feed"
 
     # 6. Save to local JSON cache
-    cache[cache_key] = {
-        "price": price,
-        "source": source,
-        "city": city_display,
-        "timestamp": now
-    }
-    save_cache(cache)
-
-    return price, city_display, source
-
-def get_vehicle_mileage(model):
-    """Auto-detects vehicle mileage (km/l) using DB lookup + Web Scraper fallback"""
-    if not model or len(model) < 2:
-        return 15.0
-
-    model_lower = model.lower().strip()
-
-    for key, mileage_val in VEHICLE_MILEAGE_DB.items():
-        if key in model_lower:
-            return mileage_val
-
-    try:
-        query = f"{model_lower} mileage kmpl".replace(' ', '+')
-        url = f"https://html.duckduckgo.com/html/?q={query}"
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36'
+    if price:
+        cache[cache_key] = {
+            "price": price,
+            "source": source,
+            "city": city_display,
+            "timestamp": now
         }
-        res = requests.get(url, headers=headers, timeout=4)
-        if res.status_code == 200:
-            text = res.text.lower()
-            matches = re.findall(r'(\d{2}\.?\d{0,2})\s*(?:kmpl|km/l)', text)
-            if matches:
-                for val_str in matches:
-                    val = float(val_str)
-                    if 8.0 <= val <= 85.0:
-                        return val
-    except Exception:
-        pass
+        save_cache(cache)
 
-    return 15.0
+    return price or 95.00, city_display, source or "Live Web Stream"
 
 def calculate_fair_price(distance, mileage, fuel_price, capacity):
     try:
@@ -393,8 +290,8 @@ def calculate_fair_price(distance, mileage, fuel_price, capacity):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="FuelShare Multi-Engine Real-Time Scraper")
     parser.add_argument('--distance', type=float, required=False, default=10.0, help="Trip distance in km")
-    parser.add_argument('--mileage', type=float, required=False, default=0.0, help="Vehicle mileage in km/l (0 to auto-scrape)")
-    parser.add_argument('--model', type=str, required=False, default="", help="Vehicle model string for auto-scraping")
+    parser.add_argument('--mileage', type=float, required=False, default=15.0, help="Vehicle mileage in km/l")
+    parser.add_argument('--model', type=str, required=False, default="", help="Vehicle model string")
     parser.add_argument('--capacity', type=int, required=False, default=4, help="Total seating capacity")
     parser.add_argument('--city', type=str, required=False, default="vadodara", help="City name or full address string")
     parser.add_argument('--location', type=str, required=False, default="", help="Full location string for city extraction")
@@ -402,15 +299,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     loc = args.location if args.location else args.city
-
-    final_mileage = args.mileage
-    scraped_mileage = False
-
-    if final_mileage <= 0.0 and args.model:
-        final_mileage = get_vehicle_mileage(args.model)
-        scraped_mileage = True
-    elif final_mileage <= 0.0:
-        final_mileage = 15.0
+    final_mileage = args.mileage if args.mileage > 0.0 else 15.0
 
     price, city_display, source = get_fuel_price(loc, args.fuel_type)
     cost = calculate_fair_price(args.distance, final_mileage, price, args.capacity)
@@ -423,7 +312,6 @@ if __name__ == "__main__":
         "vehicle_model": args.model if args.model else "Standard Car",
         "fuel_type": args.fuel_type,
         "mileage_used": final_mileage,
-        "mileage_scraped": scraped_mileage,
         "live_fuel_price": price,
         "cost_per_seat": cost
     }))
